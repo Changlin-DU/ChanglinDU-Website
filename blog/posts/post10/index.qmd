@@ -1,0 +1,41 @@
+---
+title: "Can Machine Learning Beat Last Week’s Subway Ridership?"
+date: 2026-12-05
+categories:
+  - Applied Machine Learning
+  - Forecasting
+image: forest_grouped_importance_copy.png
+---
+
+Hello everyone and welcome back!
+
+I went to New York City over Thanksgiving break, and the day I was there happened to be Black Friday. The subway was one of the things I remembered most about the trip. Some parts were pretty dirty, and I saw more people who appeared to be experiencing homelessness than I had expected. I was also surprised by how packed the trains were. Maybe that was because I spent most of the day in busy parts of the city, but it made me wonder how much subway ridership changes from one day to the next.
+
+If I had to guess how many rides the subway would record tomorrow, I would probably look up how many it recorded on the same day last week. If tomorrow is a Saturday, last Saturday feels like a good place to start. I wanted to see if a model could give me a better guess. For someone planning subway service, getting a better sense of whether tomorrow will be busier or quieter than usual could be useful.
+
+I used 1,430 daily subway ridership estimates from the Metropolitan Transportation Authority, covering January 2023 through November 2026. I set up the forecast as if I were making it the night before. Both models got the same information: the day of the week, the time of year, and how many rides there were 7, 14, and 28 days earlier. I used counts at least a week old to give the MTA time to publish them. [MTA Daily Ridership and Traffic](https://data.ny.gov/d/sayj-mze2)
+
+I tried Lasso regression, a linear model that shrinks its coefficients, and a random forest, which averages predictions from a group of decision trees. To choose the settings for each model, I fit them on earlier dates and checked their predictions on the following 56 days. I did this five times, each time moving the validation window forward. I chose the settings with the lowest mean absolute error (MAE), which tells me how far off the forecasts were on average. Then I kept those settings fixed and tested both models on June through November 2026.
+
+| Forecast | Test MAE (rides per day) | Test RMSE (rides) |
+|:---------|------------------------:|------------------:|
+| Same day last week | 259,848 | 468,960 |
+| Lasso regression | 260,661 | 424,540 |
+| Random forest | 253,677 | 387,439 |
+
+: Forecast errors over 183 test days. Lower values are better.
+
+The random forest had the lowest error, but I was more surprised by how close the weekly guess came. The forest’s average miss was about 6,200 rides smaller, an improvement of just 2.4%. Lasso was slightly worse than the weekly guess on that measure. The difference was bigger when I looked at RMSE, which gives more weight to large misses. On that measure, the forest improved on the weekly guess by 17.4%.
+
+Seeing how well the weekly guess did made me curious about what the forest was using. I shuffled one group of inputs at a time and checked how much the forest’s error went up. Mixing up the days of the week caused the biggest increase. Shuffling the past ridership counts had the next-largest effect, and the time of year mattered less. That made sense to me. When I use last Saturday to predict this Saturday, my simple guess is already using the weekly pattern that the forest relies on.
+
+![Bars show the average increase in test MAE after shuffling each group of inputs 30 times. The horizontal lines show one standard deviation across the shuffles.](forest_grouped_importance_copy.png){#fig-forest-importance fig-alt="Shuffling the day of the week raised error by 387.6 thousand rides per day, followed by historical ridership at 181.6 thousand and time of year at 27.4 thousand."}
+
+I would use the random forest to forecast total subway ridership, especially if a big miss would make planning harder. I would still keep last week’s count as a benchmark and see whether the improvement holds over a full year. The packed trains I rode on Black Friday made me curious about subway demand, but I would need more detailed data to predict how crowded a particular train will be. For the citywide total, last week’s count gets me closer than I expected. The clearest reason to use the forest is that its advantage grows when I give larger errors more weight.
+
+The data, R scripts, and saved results are in my [Applied Machine Learning GitHub repository](https://github.com/Changlin-DU/applied_machine_learning). To reproduce the analysis, run this from the project folder:
+
+```r
+install.packages(c("glmnet", "ranger"))
+source("run_all.R")
+```
