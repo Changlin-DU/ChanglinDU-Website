@@ -1,0 +1,50 @@
+---
+title: "What Happens After an Unexpected Fed Rate Hike?"
+date: 2026-12-14
+categories:
+  - Monetary Policy
+  - Bayesian SVAR
+  - MCMC
+image: 05_posterior_irf_copy.png
+---
+
+Hello everyone and welcome back!
+
+What a challenging semester! Today, let us take a look at the Federal Reserve System. Suppose Fed raises interest rates in March, and inflation goes up in April. Would you say the rate hike made inflation worse? I would probably ask why the Fed raised rates in March. Maybe the Fed already expected prices to go up faster in April.
+
+For this post, I wanted to see what would happen to inflation, industrial production, and unemployment over the next three years if the federal funds rate went up by one percentage point more than expected. The tricky part for me was deciding what counted as “expected.”
+
+I downloaded monthly U.S. data from FRED for January 1984 through December 2007. I used the [Consumer Price Index](https://fred.stlouisfed.org/series/CPIAUCSL) to calculate inflation and the [effective federal funds rate](https://fred.stlouisfed.org/series/FEDFUNDS) to track interest rates. Since higher borrowing costs might lead businesses to cut back on production and hiring, I also included [industrial production](https://fred.stlouisfed.org/series/INDPRO) and the [unemployment rate](https://fred.stlouisfed.org/series/UNRATE).
+
+![The top panels show monthly growth in industrial production and monthly inflation expressed at an annual rate. The bottom panels show both rates in percent.](01_macro_timeseries_copy.png){#fig-macro fig-alt="Monthly U.S. data from 1984 to 2007. Production growth and inflation fluctuate more from month to month than unemployment and the federal funds rate."}
+
+In my example, I’d use the January and February data for all four variables to predict each one in March. This is how my two-lag vector autoregression (VAR) works. Suppose I underestimated both inflation and the federal funds rate in March. Was the extra increase in the rate simply the Fed’s response to the inflation news? The forecast errors from the reduced-form VAR alone can’t tell me.
+
+I had to make an assumption about how quickly each variable could respond. For my structural VAR (SVAR), I used a Cholesky decomposition with production growth first, followed by inflation, unemployment, and the federal funds rate. Each variable can respond within the month to surprises in the ones listed before it. I put the rate last because the Fed can change rates at a meeting, whereas a factory may need time to adjust its production schedule. I treated the part of the rate surprise left over after accounting for the other three surprises as a monetary policy shock.
+
+I still had to estimate how much weight to give January and February in each forecast. In my Bayesian model, I could start with some idea of what those weights might be. For example, my *prior* reflected my expectation that unemployment would stay close to last month’s rate. The *likelihood* tells me how well different sets of model parameters explain the data. Combining the two gives me the *posterior*, which tells me how plausible each set is given the data and my assumptions.
+
+I wanted to know whether I’d get a similar answer with other plausible estimates. I used Gibbs sampling, a Markov chain Monte Carlo (MCMC) method, to draw thousands of sets of parameters from the posterior. I ran the sampler four times from different starting points.
+
+![Each color represents one run, or chain. Each panel tracks the weight on the previous month’s value of one variable in its own forecast.](02_trace_plots_copy.png){#fig-traces fig-alt="The four chains overlap without a visible trend over the first 500 retained draws for each of four coefficients."}
+
+The four chains overlapped in the plots above. I also checked R-hat, which compares variation across chains with variation within each chain. It was close to one for all 46 parameters, suggesting the chains had converged. Since consecutive draws can be related, I checked how many independent draws would give me roughly the same precision.
+
+| MCMC diagnostic | Result |
+|:---|---:|
+| Total draws kept | 32,000 |
+| Highest R-hat | 1.0002 |
+| Lowest effective sample size near the center | 28,953 |
+| Lowest effective sample size in the tails | 28,959 |
+
+: I discarded the first 2,000 of 10,000 draws from each chain.
+
+For each draw, I compared two paths for the economy, one with the surprise rate hike and one without it. The difference each month is the impulse response. Repeating this 32,000 times let me see how much the answer varied. I saved the [data, R scripts, and results on GitHub](https://github.com/Changlin-DU/Bayesian_SVAR).
+
+![The lines show posterior medians. The darker and lighter bands contain the middle 68% and 95% of responses at each month. The three zero responses at month zero follow from my timing assumption.](05_posterior_irf_copy.png){#fig-irf fig-alt="The rate response peaks around month four. Production initially rises and then falls below baseline. Inflation stays above baseline, and unemployment dips before recovering."}
+
+The median interest rate gap peaked at 1.38 percentage points after four months. I expected production to fall and unemployment to rise. In the first few months, my median estimates went the other way. After two years, unemployment was back near its baseline and industrial production was 0.44% below its baseline. The 95% credible interval for production ranged from 1.20% below to 0.47% above, so I can’t be sure production fell.
+
+What about April? In my example, that’s one month after the shock. By then, my median estimate put consumer prices about 0.10% above where they would have been without the rate hike. Economists call this a *price puzzle*. Two years later, my median estimate for the annualized inflation rate was 0.17 percentage points higher. Its 95% credible interval ran from 0.02 to 0.40 percentage points, although it included zero when I used six lags instead of two.
+
+When I made my March prediction, I only looked back two months. The Fed could have been looking ahead at an inflation forecast for April that I didn’t have. A rate hike that surprised my model may have made perfect sense to the Fed. That’s why I wouldn’t conclude that the rate hike made inflation worse.
